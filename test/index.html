@@ -855,10 +855,10 @@ ZOO.dolphin = { s0: 0.92, sx: 0, name: '海豚', G: 0.00144, col: '#7fa8c9', ctl
   note: '按住往下潜攒速度，松手往上浮、顺势滑行。歪手机转弯',
   build(f, p) { f.kv = p.kv != null ? p.kv : .5; f.ang = .25 + .75 * f.kv; f.turn = 1.9 / Math.sqrt(f.size); },
   step(f, s, inp, vf) { const deep = -.5, a = f.ang; let kd = 1 + .35 * a;
-    const want = inp.c ? -(.35 + 1.1 * a) : s.z < -.01 ? .25 + .55 * a : 0; s.vz += (want - s.vz) * DT * 4;
+    const want = inp.c ? -(.6 + 1.5 * a) : s.z < -.01 ? .12 + .22 * a : 0; s.vz += (want - s.vz) * DT * (inp.c ? 6 : 3); /* 下潜很快，上浮慢慢的 */
     s.z = Math.max(deep, Math.min(0, s.z + s.vz * DT)); if (s.z <= deep && s.vz < 0) { s.vz = 0; s.bonk = .25; } if (s.z >= 0 && s.vz > 0) s.vz = 0;
-    let T = f.G; if (s.vz < -.05) T += f.mass * -s.vz * .35; /* diving turns depth into speed */
-    if (s.vz > .05 && s.z < -.01) { kd *= .5; T *= .4; } /* rising: glide */ if (s.z > -.03) kd *= 1.35; /* splashing along the top is draggy */
+    let T = f.G; if (s.vz < -.05) { T *= .5; kd *= 1.15; } /* 下潜时往下钻，往前不怎么走 */
+    if (s.vz > .03 && s.z < -.01) { kd *= .5; T += f.mass * (.6 + .8 * a) * Math.min(1, -s.z / .3) * DUP; } /* 上浮才有冲劲：越深冲得越猛 */ if (s.z > -.03) kd *= 1.35; /* splashing along the top is draggy */
     s.bonk = Math.max(0, (s.bonk || 0) - DT); if (s.bonk > 0) kd *= 2.5; s.pw = inp.c ? 1 : 0;
     return { T, w: (inp.turn || 0) * f.turn + ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) * f.turn, kd }; },
   bot(c, r, e) { const s = r.s; r.t = (r.t || 0) + DT; const bendy = Math.abs(c.at(c.P[r.k].s + .9).th - c.P[r.k].th) > .35; if (r.dv && (s.z < -.42 || r.t > 1.3)) { r.dv = 0; r.t = 0; } else if (!r.dv && !bendy && s.z > -.03 && r.t > .3) { r.dv = 1; r.t = 0; } return { c: !!r.dv, turn: Math.max(-1, Math.min(1, e * 2.5)) }; },
@@ -1548,7 +1548,7 @@ const KF = { a: 'u', arrowleft: 'u', d: 'd', arrowright: 'd', ' ': 'c', w: 'c', 
 addEventListener('keydown', e => { const k = keyOf(e); if (k && race && race.live) { e.preventDefault(); if (!e.repeat) dn(k); } }); addEventListener('keyup', e => { const k = keyOf(e); if (k) up(k); }); addEventListener('blur', () => { keys.u = keys.d = keys.c = 0; });
 
 /* where a swimmer is on the course, and the push back from the bank */
-let HOPB = 1.3; let HEADLIM = .87; /* how hard a hopping shrimp bounces off the bank */
+let HOPB = 1.3; let HEADLIM = .87; let DUP = 0.08; /* how hard a hopping shrimp bounces off the bank */
 function bank(c, o, i) {
   const s = o.s, m = o.f.mass; if (i % 4 === 0) o.k = c.find(s.q[0], s.q[1], o.k); const p = c.P[o.k], nx = -Math.sin(p.th), ny = Math.cos(p.th); { const rel = Math.atan2(Math.sin(s.q[2] - p.th), Math.cos(s.q[2] - p.th)); if (Math.abs(rel) > HEADLIM) { s.q[2] -= rel - Math.sign(rel) * HEADLIM; if (s.v[2] * rel > 0) s.v[2] *= .3; } } /* 转弯上限：头最多偏离赛道方向约 50°，不会一下拐 90° 撞墙 */ o.off = (s.q[0] - p.x) * nx + (s.q[1] - p.y) * ny; const d = Math.abs(o.off) - c.HW + .06;
   if (d <= 0) return null; if (s.snap > 0) { const sg = Math.sign(o.off); s.q[0] -= sg * nx * d; s.q[1] -= sg * ny * d; s.snap = 0; s.v[0] = -sg * nx * HOPB; s.v[1] = -sg * ny * HOPB; s.sq = .35; s.splash = 1; o.bump = true; if (o === race) o.hit = 1; return null; } /* a shrimp hop stops dead at the bank and bounces back in a little: boing */
